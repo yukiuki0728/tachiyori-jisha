@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ぶらり立ち寄り寺社</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    /* ===== リセット・ベース ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sumi:    #1e1a14;
+      --sumi2:   #2e2920;
+      --sumi3:   #3d3428;
+      --kin:     #c9a84c;
+      --kin2:    #e8c96b;
+      --midori:  #2d5a3d;
+      --midori2: #3d7a52;
+      --washi:   #f5f0e8;
+      --washi2:  #ede8dc;
+      --aka:     #8b2020;
+      --text:    #2e2920;
+      --text2:   #5a4e3a;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Hiragino Mincho ProN', 'Yu Mincho', '游明朝', Georgia, serif;
+      background-color: var(--washi);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ===== 和柄背景パターン ===== */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(201,168,76,0.06) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(45,90,61,0.06) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ===== ナビゲーション ===== */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(30,26,20,0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--kin);
+      padding: 0 24px;
+    }
+    .nav-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      gap: 8px;
+    }
+    .nav-title {
+      color: var(--kin);
+      font-size: 1.05rem;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+    }
+    .nav-links {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .nav-links a {
+      color: var(--washi2);
+      text-decoration: none;
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+      transition: background 0.2s, color 0.2s;
+      white-space: nowrap;
+    }
+    .nav-links a:hover { background: rgba(201,168,76,0.2); color: var(--kin2); }
+
+    /* ===== メインコンテンツ ===== */
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 16px 80px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ===== ヒーロー ===== */
+    .hero {
+      text-align: center;
+      padding: 100px 16px 100px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 0 0 0 0;
+    }
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      background-image: url('寺写真.png');
+      background-size: cover;
+      background-position: center;
+      filter: brightness(1.05) saturate(1.1);
+      z-index: 0;
+    }
+    .hero-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(255,245,220,0.15) 0%,
+        rgba(255,245,220,0.05) 50%,
+        rgba(30,26,20,0.25) 100%
+      );
+    }
+    .hero > *:not(.hero-bg) { position: relative; z-index: 1; }
+    .hero-mon {
+      font-size: 3rem;
+      line-height: 1;
+      margin-bottom: 20px;
+      filter: drop-shadow(0 2px 12px rgba(0,0,0,0.6));
+    }
+    .hero h1 {
+      font-size: clamp(1.6rem, 5vw, 2.4rem);
+      color: var(--washi);
+      letter-spacing: 0.15em;
+      margin-bottom: 16px;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.9), 0 0 20px rgba(0,0,0,0.5);
+    }
+    .hero h1 span { color: var(--kin2); }
+    .hero p {
+      color: #fff;
+      font-size: 0.95rem;
+      line-height: 1.9;
+      letter-spacing: 0.05em;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.8), 0 0 12px rgba(0,0,0,0.5);
+    }
+    .hero-divider {
+      width: 80px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--kin), transparent);
+      margin: 28px auto 24px;
+    }
+    .hero-guide {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 460px;
+      margin: 28px auto 0;
+      background: rgba(20,17,12,0.65);
+      border: 1px solid rgba(201,168,76,0.4);
+      border-radius: 12px;
+      padding: 20px 24px;
+      backdrop-filter: blur(10px);
+    }
+    .hero-guide-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      text-align: left;
+      font-size: 0.83rem;
+      color: rgba(245,240,232,0.85);
+      line-height: 1.7;
+      letter-spacing: 0.03em;
+    }
+    .hero-guide-icon {
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ===== セクション共通 ===== */
+    section { margin-bottom: 72px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .section-header::before, .section-header::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--kin));
+    }
+    .section-header::after { background: linear-gradient(90deg, var(--kin), transparent); }
+    .section-title {
+      font-size: 1.15rem;
+      color: var(--sumi);
+      letter-spacing: 0.2em;
+      white-space: nowrap;
+    }
+    .section-title .icon { margin-right: 8px; }
+
+    /* ===== 診断セクション ===== */
+    #quiz-section { scroll-margin-top: 72px; margin-top: 56px; }
+    #quiz-content {
+      background: rgba(255,255,255,0.7);
+      border: 1px solid rgba(201,168,76,0.3);
+      border-radius: 20px;
+      padding: 36px 28px;
+      box-shadow: 0 8px 40px rgba(30,26,20,0.08);
+      backdrop-filter: blur(6px);
+    }
+    .quiz-intro {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .quiz-intro p {
+      color: var(--text2);
+      font-size: 0.95rem;
+      line-height: 1.9;
+    }
+    .quiz-start-btn {
+      display: block;
+      width: fit-content;
+      margin: 28px auto 0;
+      padding: 14px 48px;
+      background: linear-gradient(135deg, var(--midori), var(--midori2));
+      color: var(--washi);
+      border: none;
+      border-radius: 40px;
+      font-family: inherit;
+      font-size: 1rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(45,90,61,0.3);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .quiz-start-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(45,90,61,0.4); }
+
+    /* 診断ステップ */
+    #quiz-question-area { width: 100%; }
+    .quiz-step-label {
+      display: block;
+      color: var(--kin);
+      font-size: 0.78rem;
+      letter-spacing: 0.15em;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .quiz-question {
+      font-size: clamp(1.1rem, 3.5vw, 1.4rem);
+      color: var(--sumi);
+      text-align: center;
+      margin-bottom: 8px;
+      letter-spacing: 0.05em;
+      line-height: 1.6;
+    }
+    .quiz-question-sub {
+      display: block;
+      color: var(--text2);
+      font-size: 0.82rem;
+      text-align: center;
+      margin-bottom: 28px;
+      letter-spacing: 0.05em;
+    }
+    .quiz-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 440px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .quiz-choice {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      background: var(--washi);
+      border: 1.5px solid rgba(201,168,76,0.25);
+      border-radius: 12px;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: all 0.2s;
+      width: 100%;
+    }
+    .quiz-choice:hover {
+      background: rgba(201,168,76,0.1);
+      border-color: var(--kin);
+      transform: translateX(4px);
+    }
+    .quiz-choice-icon { font-size: 1.5rem; flex-shrink: 0; }
+    .quiz-choice-text { display: flex; flex-direction: column; gap: 2px; }
+    .quiz-choice-main { font-size: 0.95rem; color: var(--sumi); letter-spacing: 0.03em; }
+    .quiz-choice-sub { font-size: 0.75rem; color: var(--text2); }
+
+    /* 診断結果 */
+    .quiz-result-title {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--kin);
+      letter-spacing: 0.15em;
+      margin-bottom: 20px;
+    }
+    .quiz-result-card {
+      background: linear-gradient(135deg, var(--sumi), var(--sumi2));
+      border: 1px solid var(--kin);
+      border-radius: 16px;
+      padding: 28px 24px;
+      color: var(--washi);
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .quiz-result-name {
+      font-size: 1.5rem;
+      color: var(--kin2);
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+    .quiz-result-tag {
+      display: inline-block;
+      background: rgba(201,168,76,0.2);
+      border: 1px solid rgba(201,168,76,0.4);
+      color: var(--kin2);
+      font-size: 0.72rem;
+      padding: 3px 10px;
+      border-radius: 20px;
+      margin: 4px 3px;
+      letter-spacing: 0.05em;
+    }
+    .quiz-result-reason {
+      color: rgba(245,240,232,0.85);
+      font-size: 0.88rem;
+      line-height: 1.8;
+      margin-top: 16px;
+      letter-spacing: 0.03em;
+    }
+    .quiz-result-address {
+      font-size: 0.78rem;
+      color: rgba(245,240,232,0.6);
+      margin-top: 12px;
+    }
+    .quiz-retry-btn {
+      display: block;
+      width: fit-content;
+      margin: 20px auto 0;
+      padding: 12px 36px;
+      background: transparent;
+      border: 1.5px solid var(--kin);
+      color: var(--kin);
+      border-radius: 40px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .quiz-retry-btn:hover { background: rgba(201,168,76,0.1); }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .quiz-animate { animation: fadeSlideUp 0.4s ease both; }
+
+    /* ===== 一覧セクション ===== */
+    #list-section { scroll-margin-top: 72px; }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .filter-btn {
+      padding: 7px 18px;
+      border: 1.5px solid rgba(201,168,76,0.35);
+      border-radius: 20px;
+      background: transparent;
+      color: var(--text2);
+      font-family: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: all 0.2s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--sumi);
+      color: var(--kin2);
+      border-color: var(--kin);
+    }
+    .place-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .place-card {
+      background: rgba(255,255,255,0.75);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 0;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(30,26,20,0.06);
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .place-card:hover { transform: translateY(-4px); box-shadow: 0 8px 28px rgba(30,26,20,0.12); }
+    .place-card-header {
+      background: linear-gradient(135deg, var(--sumi), var(--sumi3));
+      padding: 20px 20px 16px;
+      text-align: center;
+    }
+    .place-type-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 2px 10px;
+      border-radius: 10px;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .badge-shrine { background: rgba(139,32,32,0.4); color: #ffb3b3; border: 1px solid rgba(139,32,32,0.5); }
+    .badge-temple { background: rgba(45,90,61,0.4); color: #b3ffcc; border: 1px solid rgba(45,90,61,0.5); }
+    .place-name { font-size: 1.15rem; color: var(--kin2); letter-spacing: 0.08em; }
+    .place-card-body { padding: 16px 18px; }
+    .place-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .place-tag {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: var(--washi2);
+      color: var(--text2);
+      border: 1px solid rgba(201,168,76,0.2);
+      letter-spacing: 0.03em;
+    }
+    .place-feature { font-size: 0.82rem; color: var(--text2); line-height: 1.7; margin-bottom: 10px; }
+    .place-address { font-size: 0.72rem; color: #999; }
+    .place-visited-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      color: var(--midori2);
+      margin-top: 8px;
+      padding: 2px 8px;
+      background: rgba(45,90,61,0.1);
+      border-radius: 10px;
+    }
+
+    /* ===== 詳細モーダル ===== */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(30,26,20,0.75);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--washi);
+      border: 1px solid var(--kin);
+      border-radius: 20px;
+      max-width: 480px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: fadeSlideUp 0.3s ease both;
+    }
+    .modal-header {
+      background: linear-gradient(135deg, var(--sumi), var(--sumi2));
+      padding: 24px 24px 20px;
+      text-align: center;
+    }
+    .modal-name { font-size: 1.4rem; color: var(--kin2); letter-spacing: 0.1em; margin-bottom: 4px; }
+    .modal-address { font-size: 0.75rem; color: rgba(245,240,232,0.6); }
+    .modal-body { padding: 24px; }
+    .modal-section { margin-bottom: 20px; }
+    .modal-section-title {
+      font-size: 0.75rem;
+      color: var(--kin);
+      letter-spacing: 0.15em;
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(201,168,76,0.2);
+    }
+    .modal-section p { font-size: 0.88rem; color: var(--text2); line-height: 1.8; }
+    .modal-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .modal-close-btn {
+      display: block;
+      width: fit-content;
+      margin: 0 auto;
+      padding: 10px 36px;
+      background: transparent;
+      border: 1.5px solid rgba(201,168,76,0.4);
+      color: var(--text2);
+      border-radius: 40px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .modal-close-btn:hover { background: var(--sumi); color: var(--washi); }
+
+    /* ===== 参拝作法セクション ===== */
+    #manner-section { scroll-margin-top: 72px; }
+    .manner-tab-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+    .manner-tab {
+      flex: 1;
+      padding: 12px 0;
+      background: rgba(255,255,255,0.5);
+      border: 1.5px solid rgba(201,168,76,0.3);
+      color: var(--text2);
+      font-family: inherit;
+      font-size: 0.95rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .manner-tab.active {
+      background: var(--sumi);
+      border-color: var(--kin);
+      color: var(--kin2);
+    }
+    .manner-panel { display: none; }
+    .manner-panel.active { display: block; }
+    .manner-intro {
+      font-size: 0.88rem;
+      color: var(--text2);
+      line-height: 1.9;
+      margin-bottom: 28px;
+      padding: 16px 20px;
+      background: rgba(201,168,76,0.07);
+      border-left: 3px solid var(--kin);
+    }
+    .manner-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .manner-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      background: rgba(255,255,255,0.7);
+      border: 1px solid rgba(201,168,76,0.2);
+      padding: 18px 20px;
+    }
+    .manner-step-num {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      border: 1.5px solid var(--kin);
+      color: var(--kin);
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0;
+    }
+    .manner-step-icon {
+      flex-shrink: 0;
+      font-size: 1.5rem;
+      margin-top: 2px;
+    }
+    .manner-step-body { flex: 1; }
+    .manner-step-title {
+      font-size: 1rem;
+      color: var(--sumi);
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .manner-step-desc {
+      font-size: 0.83rem;
+      color: var(--text2);
+      line-height: 1.8;
+    }
+    .manner-note {
+      margin-top: 24px;
+      padding: 14px 18px;
+      background: rgba(139,32,32,0.05);
+      border: 1px solid rgba(139,32,32,0.15);
+      font-size: 0.82rem;
+      color: var(--aka);
+      line-height: 1.8;
+    }
+    .manner-note strong { display: block; margin-bottom: 4px; letter-spacing: 0.05em; }
+
+    /* ===== 訪問記録セクション ===== */
+    #record-section { scroll-margin-top: 72px; }
+    .record-form-wrap {
+      background: rgba(255,255,255,0.7);
+      border: 1px solid rgba(201,168,76,0.25);
+      border-radius: 16px;
+      padding: 28px 24px;
+      margin-bottom: 32px;
+    }
+    .record-form-title {
+      font-size: 0.85rem;
+      color: var(--kin);
+      letter-spacing: 0.1em;
+      margin-bottom: 18px;
+    }
+    .form-row { margin-bottom: 14px; }
+    .form-label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text2);
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--washi);
+      border: 1.5px solid rgba(201,168,76,0.25);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--kin); }
+    .form-textarea { resize: vertical; min-height: 80px; }
+    .form-rating { display: flex; gap: 8px; margin-top: 4px; }
+    .star-btn {
+      font-size: 1.4rem;
+      background: none;
+      border: none;
+      cursor: pointer;
+      opacity: 0.4;
+      transition: opacity 0.15s, transform 0.15s;
+      padding: 0;
+    }
+    .star-btn.active { opacity: 1; }
+    .star-btn:hover { transform: scale(1.2); }
+    .form-submit-btn {
+      display: block;
+      width: fit-content;
+      margin-top: 20px;
+      padding: 12px 40px;
+      background: linear-gradient(135deg, var(--midori), var(--midori2));
+      color: var(--washi);
+      border: none;
+      border-radius: 40px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(45,90,61,0.25);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .form-submit-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(45,90,61,0.35); }
+
+    .records-list { display: flex; flex-direction: column; gap: 16px; }
+    .record-card {
+      background: rgba(255,255,255,0.65);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 14px;
+      padding: 20px 22px;
+      animation: fadeSlideUp 0.35s ease both;
+    }
+    .record-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .record-place-name { font-size: 1rem; color: var(--sumi); letter-spacing: 0.05em; }
+    .record-date { font-size: 0.72rem; color: #aaa; }
+    .record-stars { color: var(--kin); font-size: 0.85rem; }
+    .record-comment { font-size: 0.85rem; color: var(--text2); line-height: 1.8; }
+    .record-delete-btn {
+      background: none;
+      border: none;
+      font-size: 0.72rem;
+      color: #ccc;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: color 0.2s, background 0.2s;
+      flex-shrink: 0;
+    }
+    .record-delete-btn:hover { color: var(--aka); background: rgba(139,32,32,0.08); }
+    .no-records {
+      text-align: center;
+      color: var(--text2);
+      font-size: 0.85rem;
+      padding: 32px;
+      opacity: 0.6;
+    }
+
+    /* ===== フッター ===== */
+    footer {
+      background: var(--sumi);
+      border-top: 1px solid rgba(201,168,76,0.3);
+      text-align: center;
+      padding: 28px 16px;
+      color: rgba(245,240,232,0.5);
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+    }
+    footer span { color: var(--kin); }
+
+    /* ===== 検索バー ===== */
+    .search-wrap {
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .search-bar {
+      width: 100%;
+      padding: 12px 44px 12px 18px;
+      background: rgba(255,255,255,0.8);
+      border: 1.5px solid rgba(201,168,76,0.3);
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      letter-spacing: 0.03em;
+    }
+    .search-bar:focus {
+      border-color: var(--kin);
+      box-shadow: 0 0 0 3px rgba(201,168,76,0.1);
+    }
+    .search-bar::placeholder { color: #bbb; }
+    .search-icon {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--kin);
+      font-size: 1rem;
+      pointer-events: none;
+    }
+    .search-count {
+      font-size: 0.75rem;
+      color: var(--text2);
+      margin-bottom: 12px;
+      letter-spacing: 0.05em;
+    }
+
+    /* ===== 診断結果サブカード ===== */
+    .quiz-result-sub-title {
+      text-align: center;
+      font-size: 0.75rem;
+      color: rgba(245,240,232,0.5);
+      letter-spacing: 0.12em;
+      margin: 16px 0 10px;
+    }
+    .quiz-result-sub-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .quiz-result-sub-card {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .quiz-result-sub-card:hover { background: rgba(201,168,76,0.1); }
+    .quiz-result-sub-rank {
+      font-size: 0.7rem;
+      color: var(--kin);
+      border: 1px solid rgba(201,168,76,0.4);
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .quiz-result-sub-name { font-size: 0.9rem; color: var(--washi); letter-spacing: 0.05em; }
+    .quiz-result-sub-region { font-size: 0.7rem; color: rgba(245,240,232,0.5); margin-top: 2px; }
+
+    /* ===== 地域バッジ ===== */
+    .region-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(201,168,76,0.15);
+    }
+    .region-tab {
+      padding: 5px 14px;
+      border: 1.5px solid rgba(201,168,76,0.4);
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text2);
+      font-family: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: all 0.2s;
+    }
+    .region-tab.active, .region-tab:hover {
+      background: var(--sumi);
+      color: var(--kin2);
+      border-color: var(--kin);
+    }
+    .filter-group-label {
+      font-size: 0.7rem;
+      color: var(--kin);
+      letter-spacing: 0.1em;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .place-region-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      padding: 1px 7px;
+      border-radius: 3px;
+      margin-bottom: 6px;
+      background: rgba(45,90,61,0.12);
+      color: var(--midori2);
+      border: 1px solid rgba(45,90,61,0.25);
+      letter-spacing: 0.05em;
+    }
+
+    /* ===== 地図セクション ===== */
+    #map-section { scroll-margin-top: 72px; }
+    #map {
+      width: 100%;
+      height: 480px;
+      border: 1px solid rgba(201,168,76,0.3);
+      border-radius: 0;
+    }
+    .leaflet-popup-content-wrapper {
+      background: var(--sumi2);
+      border: 1px solid var(--kin);
+      border-radius: 8px;
+      color: var(--washi);
+    }
+    .leaflet-popup-tip { background: var(--sumi2); }
+    .map-popup-name { font-size: 0.95rem; color: var(--kin2); font-weight: bold; margin-bottom: 4px; }
+    .map-popup-region { font-size: 0.7rem; color: rgba(245,240,232,0.6); margin-bottom: 6px; }
+    .map-popup-btn {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 14px;
+      background: rgba(201,168,76,0.2);
+      border: 1px solid var(--kin);
+      color: var(--kin2);
+      border-radius: 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+    }
+
+    /* ===== スマホ対応 ===== */
+    @media (max-width: 600px) {
+      .nav-title { font-size: 0.9rem; }
+      .nav-links a { font-size: 0.75rem; padding: 5px 8px; }
+      .hero { padding: 48px 8px 40px; }
+      #quiz-content { padding: 24px 16px; }
+      .modal-body { padding: 16px; }
+      .record-form-wrap { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ナビゲーション -->
+<nav>
+  <div class="nav-inner">
+    <span class="nav-title">⛩ ぶらり立ち寄り寺社</span>
+    <div class="nav-links">
+      <a href="#quiz-section">気分で選ぶ</a>
+      <a href="#list-section">一覧</a>
+      <a href="#map-section">地図</a>
+      <a href="#manner-section">参拝作法</a>
+      <a href="#record-section">訪問記録</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ヒーロー -->
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-mon">⛩</div>
+    <h1>ぶらり<span>立ち寄り寺社</span></h1>
+    <div class="hero-divider"></div>
+    <p>今日の気持ちに合わせて、ぶらりと立ち寄れる<br>神社・お寺をご案内します。</p>
+    <div class="hero-guide">
+      <div class="hero-guide-item">
+        <span class="hero-guide-icon">🌿</span>
+        <span>「今の気分で選ぶ」で4つの質問に答えると、<br>今のあなたにぴったりの神社・お寺が見つかります。</span>
+      </div>
+      <div class="hero-guide-item">
+        <span class="hero-guide-icon">📜</span>
+        <span>一覧のカードをタップすると、宗派・創建の経緯・<br>おすすめポイントなど、詳しい情報をご覧いただけます。</span>
+      </div>
+      <div class="hero-guide-item">
+        <span class="hero-guide-icon">🗾</span>
+        <span>「地図で探す」では、全国の掲載寺社を<br>地図上のピンで確認できます。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 診断セクション ===== -->
+  <section id="quiz-section">
+    <div class="section-header">
+      <span class="section-title"><span class="icon">🌿</span>今の気分で選ぶ</span>
+    </div>
+    <div id="quiz-content">
+      <div id="quiz-question-area">
+        <div class="quiz-intro">
+          <p>4つの質問に答えるだけで、<br>今のあなたにぴったりの神社・お寺が見つかります。</p>
+          <button class="quiz-start-btn" onclick="startQuiz()">診断をはじめる</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 一覧セクション ===== -->
+  <section id="list-section">
+    <div class="section-header">
+      <span class="section-title"><span class="icon">📜</span>神社・寺一覧</span>
+    </div>
+    <div class="search-wrap">
+      <input type="text" class="search-bar" id="search-input" placeholder="神社・寺の名前や地名で検索..." oninput="searchPlaces(this.value)">
+      <span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:1rem;pointer-events:none;">🔍</span>
+    </div>
+    <div class="search-count" id="search-count"></div>
+    <div class="region-tabs">
+      <button class="region-tab active" onclick="filterByRegion('all', this)">すべて</button>
+      <button class="region-tab" onclick="filterByRegion('tokyo', this)">東京都内</button>
+      <button class="region-tab" onclick="filterByRegion('kanto', this)">関東（東京以外）</button>
+      <button class="region-tab" onclick="filterByRegion('chubu', this)">中部</button>
+      <button class="region-tab" onclick="filterByRegion('tokai', this)">東海</button>
+      <button class="region-tab" onclick="filterByRegion('kinki', this)">関西</button>
+      <button class="region-tab" onclick="filterByRegion('chugoku', this)">中国</button>
+    </div>
+    <div class="filter-bar" style="margin-top:10px">
+      <button class="filter-btn active" onclick="filterPlaces('all', this)">すべて</button>
+      <button class="filter-btn" onclick="filterPlaces('shrine', this)">神社</button>
+      <button class="filter-btn" onclick="filterPlaces('temple', this)">お寺</button>
+      <button class="filter-btn" onclick="filterPlaces('quiet', this)">静かに過ごしたい</button>
+      <button class="filter-btn" onclick="filterPlaces('lively', this)">活気を感じたい</button>
+      <button class="filter-btn" onclick="filterPlaces('nature', this)">自然・緑</button>
+    </div>
+    <div class="place-grid" id="place-grid"></div>
+  </section>
+
+  <!-- ===== 地図セクション ===== -->
+  <section id="map-section">
+    <div class="section-header">
+      <span class="section-title"><span class="icon">🗾</span>地図で探す</span>
+    </div>
+    <div class="region-tabs">
+      <button class="region-tab active" onclick="filterMap('all', this)">すべて</button>
+      <button class="region-tab" onclick="filterMap('tokyo', this)">東京都内</button>
+      <button class="region-tab" onclick="filterMap('kanto', this)">関東（東京以外）</button>
+      <button class="region-tab" onclick="filterMap('chubu', this)">中部</button>
+      <button class="region-tab" onclick="filterMap('tokai', this)">東海</button>
+      <button class="region-tab" onclick="filterMap('kinki', this)">関西</button>
+      <button class="region-tab" onclick="filterMap('chugoku', this)">中国</button>
+    </div>
+    <div id="map"></div>
+  </section>
+
+  <!-- ===== 訪問記録セクション ===== -->
+  <!-- ===== 参拝作法セクション ===== -->
+  <section id="manner-section">
+    <div class="section-header">
+      <span class="section-title"><span class="icon">🙏</span>参拝の作法</span>
+    </div>
+    <div class="manner-tab-bar">
+      <button class="manner-tab active" onclick="switchManner('shrine', this)">⛩ 神社の参拝</button>
+      <button class="manner-tab" onclick="switchManner('temple', this)">🏯 お寺の参拝</button>
+    </div>
+
+    <!-- 神社パネル -->
+    <div class="manner-panel active" id="manner-shrine">
+      <p class="manner-intro">
+        神社では神様に感謝を伝え、清らかな心で参拝することが大切です。<br>
+        基本の作法「二礼二拍手一礼」を覚えておくと、どの神社でも安心して参拝できます。
+      </p>
+      <div class="manner-steps">
+        <div class="manner-step">
+          <div class="manner-step-num">1</div>
+          <div class="manner-step-icon">⛩</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">鳥居をくぐる前に一礼</div>
+            <div class="manner-step-desc">鳥居は神域への入口です。くぐる前に軽く一礼しましょう。参道は中央（正中）を避け、端を歩くのが作法とされています。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">2</div>
+          <div class="manner-step-icon">💧</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">手水舎（てみずや）で手を清める</div>
+            <div class="manner-step-desc">① 右手で柄杓を持ち、左手に水をかける　② 柄杓を左手に持ち替え、右手に水をかける　③ 右手に持ち替え、左の手のひらに水を受けて口をすすぐ　④ 最後に左手に水をかけて清める。柄杓は直接口につけません。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">3</div>
+          <div class="manner-step-icon">🪙</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">お賽銭を入れる</div>
+            <div class="manner-step-desc">静かにそっと賽銭箱に入れましょう。投げつけるのはマナー違反です。金額に特別な決まりはなく、気持ちが大切とされています。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">4</div>
+          <div class="manner-step-icon">🔔</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">鈴を鳴らす（ある場合）</div>
+            <div class="manner-step-desc">鈴緒（すずお）を静かに揺らして鈴を鳴らします。鈴の音で神様を呼び、自身を清める意味があります。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">5</div>
+          <div class="manner-step-icon">🙏</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">二礼・二拍手・一礼</div>
+            <div class="manner-step-desc">① 深く2回お辞儀をする（二礼）　② 胸の高さで手を合わせ、2回打ち鳴らす（二拍手）　③ 手を合わせたまま祈る　④ 最後に深く1回お辞儀をする（一礼）。出雲大社など一部の神社は「四拍手」など異なります。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">6</div>
+          <div class="manner-step-icon">🚶</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">退出時も一礼</div>
+            <div class="manner-step-desc">参拝が終わったら鳥居をくぐり抜けた後、神社に向かって一礼して境内を出ます。</div>
+          </div>
+        </div>
+      </div>
+      <div class="manner-note">
+        <strong>📌 覚えておきたいマナー</strong>
+        境内での飲食・大声はご法度です。写真撮影は社殿の正面を避けるなど、神聖な場所への敬意を忘れずに。
+      </div>
+    </div>
+
+    <!-- お寺パネル -->
+    <div class="manner-panel" id="manner-temple">
+      <p class="manner-intro">
+        お寺は仏様をお祀りする場所です。神社とは作法が異なり、<br>
+        拍手を打たず、合掌して静かに祈るのがお寺の基本です。
+      </p>
+      <div class="manner-steps">
+        <div class="manner-step">
+          <div class="manner-step-num">1</div>
+          <div class="manner-step-icon">🏯</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">山門（さんもん）で合掌・一礼</div>
+            <div class="manner-step-desc">山門は仏の世界への入口です。くぐる前に合掌して一礼しましょう。敷居（しきい）は踏まず、またいで入ります。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">2</div>
+          <div class="manner-step-icon">💧</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">手水舎で手を清める</div>
+            <div class="manner-step-desc">神社と同様に、右手・左手の順で水をかけ、心身を清めます。ない場合は次のステップへ進みます。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">3</div>
+          <div class="manner-step-icon">🌫️</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">香炉の煙を浴びる</div>
+            <div class="manner-step-desc">線香の煙には功徳があるとされています。煙を患っている箇所や頭にかけると良いといわれます。線香を立てる場合は3本が基本です。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">4</div>
+          <div class="manner-step-icon">🪙</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">お賽銭を入れる</div>
+            <div class="manner-step-desc">静かに賽銭箱に入れます。鐘がある場合は参拝前に1回撞くことができます（撞きすぎは禁物）。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">5</div>
+          <div class="manner-step-icon">🙏</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">合掌して祈る（拍手はしない）</div>
+            <div class="manner-step-desc">両手をきちんと合わせ、静かに祈ります。お寺では拍手は打ちません。念仏を唱える場合は宗派に合った作法で。一礼してから離れましょう。</div>
+          </div>
+        </div>
+        <div class="manner-step">
+          <div class="manner-step-num">6</div>
+          <div class="manner-step-icon">🚶</div>
+          <div class="manner-step-body">
+            <div class="manner-step-title">山門を出る際も合掌・一礼</div>
+            <div class="manner-step-desc">山門を出た後、振り返って合掌し一礼してから帰りましょう。来た道をそのまま戻るのが丁寧とされます。</div>
+          </div>
+        </div>
+      </div>
+      <div class="manner-note">
+        <strong>📌 神社との違いに注意</strong>
+        お寺では「拍手を打たない」ことが最大のポイントです。ついやってしまいがちですが、静かな合掌でお参りしましょう。
+      </div>
+    </div>
+  </section>
+
+  <section id="record-section">
+    <div class="section-header">
+      <span class="section-title"><span class="icon">📖</span>訪問記録</span>
+    </div>
+    <div class="record-form-wrap">
+      <p class="record-form-title">— 参拝の記録を残す —</p>
+      <div class="form-row">
+        <label class="form-label">神社・寺の名前</label>
+        <select class="form-select" id="record-place">
+          <option value="">選んでください</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">訪問日</label>
+        <input type="date" class="form-input" id="record-date">
+      </div>
+      <div class="form-row">
+        <label class="form-label">感想・メモ</label>
+        <textarea class="form-textarea" id="record-comment" placeholder="今日の参拝で感じたこと、気づいたこと..."></textarea>
+      </div>
+      <div class="form-row">
+        <label class="form-label">おすすめ度</label>
+        <div class="form-rating" id="star-rating">
+          <button class="star-btn" data-val="1" onclick="setRating(1)">★</button>
+          <button class="star-btn" data-val="2" onclick="setRating(2)">★</button>
+          <button class="star-btn" data-val="3" onclick="setRating(3)">★</button>
+          <button class="star-btn" data-val="4" onclick="setRating(4)">★</button>
+          <button class="star-btn" data-val="5" onclick="setRating(5)">★</button>
+        </div>
+      </div>
+      <button class="form-submit-btn" onclick="addRecord()">記録を保存する</button>
+    </div>
+    <div class="records-list" id="records-list"></div>
+  </section>
+
+</main>
+
+<!-- 詳細モーダル -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<footer>
+  <p>⛩ 立ち寄り寺社 &nbsp;|&nbsp; <span>心静かな参拝を</span></p>
+</footer>
+
+<script>
+/* ===== データ ===== */
+const places = [
+  {
+    id: 1,
+    name: '明治神宮',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.6763, lng: 139.6993,
+    address: '東京都渋谷区代々木神園町1-1',
+    tags: ['quiet', 'nature', 'history'],
+    tagLabels: ['静かに過ごしたい', '自然・緑', '歴史'],
+    denomination: '神社神道',
+    origin: '1920年（大正9年）、崩御した明治天皇と昭憲皇太后を祀るため、全国から集められた献木で造られた人工の森に創建。敷地面積70万㎡の境内林は、100年かけて自然の森へと育てられた。',
+    feature: '都心にいながら深い森に包まれ、心が洗われる参拝地。明治天皇と昭憲皇太后を祀る。',
+    recommend: '早朝の参拝がとくに清々しい。玉砂利の音も心地よい。',
+    wish: ['work', 'health'],
+    mood: 'quiet',
+    atmosphere: 'nature',
+  },
+  {
+    id: 2,
+    name: '浅草寺',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.7148, lng: 139.7967,
+    address: '東京都台東区浅草2-3-1',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '聖観音宗（天台宗系・独立）',
+    origin: '628年（推古天皇36年）、漁師の兄弟・ひのくまのはまなりと浜成が隅田川で網に観音像を引き上げ、郷司の土師真中知がその尊さを知り出家して堂を建てたのが始まり。江戸時代に徳川家の祈願所となり隆盛を極めた。',
+    feature: '東京最古の寺。仲見世通りのにぎわいと朱塗りの雷門が迎えてくれる。',
+    recommend: '仲見世の食べ歩きと合わせて訪れると楽しい。',
+    wish: ['love', 'health'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 3,
+    name: '根津神社',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.7210, lng: 139.7622,
+    address: '東京都文京区根津1-28-9',
+    tags: ['quiet', 'history', 'nature'],
+    tagLabels: ['静かに過ごしたい', '歴史', '自然・緑'],
+    denomination: '神社神道',
+    origin: '1706年（宝永3年）、第5代将軍・徳川綱吉が自身の産土神として現在地に社殿を造営し、現存する社殿・楼門を整備。もとは今の千駄木に鎮座し、千年以上の歴史を持つとされる。',
+    feature: '江戸時代から続く社殿が国の重要文化財。つつじ苑が有名で四季折々の花が美しい。',
+    recommend: 'つつじの季節（4〜5月）は特におすすめ。',
+    wish: ['love', 'work'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 4,
+    name: '日枝神社',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.6732, lng: 139.7390,
+    address: '東京都千代田区永田町2-10-5',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '神社神道（山王信仰）',
+    origin: '室町時代に太田道灌が江戸城築城の際、川越の無量寿寺から山王権現を勧請したのが始まり。江戸幕府が開かれると徳川家康が江戸城の裏鬼門を守る神として崇敬し、「城内への御輿入れ」が許された唯一の神社として別格の地位を得た。',
+    feature: '江戸城の鎮守として栄えた由緒ある神社。エスカレーターで参拝できるのも珍しい。',
+    recommend: '山王祭（6月）の頃は格別の雰囲気。ビジネス街にあり仕事運のご利益も。',
+    wish: ['work'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 5,
+    name: '増上寺',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.6564, lng: 139.7490,
+    address: '東京都港区芝公園4-7-35',
+    tags: ['quiet', 'history'],
+    tagLabels: ['静かに過ごしたい', '歴史'],
+    denomination: '浄土宗（大本山）',
+    origin: '1393年（明徳4年）、浄土宗の僧・聖聡が現在の千代田区に創建。1598年、徳川家康が江戸城の拡張にともない現在の港区芝に移転させ、徳川将軍家の菩提寺と定めた。2代秀忠から歴代将軍6人が埋葬されている。',
+    feature: '東京タワーを背景にした大門・三解脱門が印象的。徳川将軍家の菩提寺。',
+    recommend: '夜のライトアップ時は幻想的な雰囲気に。東京タワーとの共演が映える。',
+    wish: ['health', 'work'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 6,
+    name: '高幡不動尊',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.6639, lng: 139.4297,
+    address: '東京都日野市高幡733',
+    tags: ['quiet', 'nature', 'history'],
+    tagLabels: ['静かに過ごしたい', '自然・緑', '歴史'],
+    denomination: '真言宗智山派（別格本山）',
+    origin: '平安時代初期、慈覚大師円仁が東国巡錫の際にこの地を訪れ、不動明王の像を刻んで安置したのが始まりとされる。江戸時代には「高幡の不動さん」として庶民の信仰を集め、新選組の土方歳三の菩提寺としても知られる。',
+    feature: '関東三大不動のひとつ。五重塔と豊かな自然が印象的で、あじさいの名所としても有名。',
+    recommend: 'あじさいまつり（6月）は境内が花に包まれ圧巻。',
+    wish: ['health'],
+    mood: 'quiet',
+    atmosphere: 'nature',
+  },
+  {
+    id: 7,
+    name: '神田明神',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.7020, lng: 139.7671,
+    address: '東京都千代田区外神田2-16-2',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '神社神道',
+    origin: '730年（天平2年）、大己貴命を祀ったのが起源。1590年、徳川家康が江戸入府の際に現在の千代田区大手町に移転。江戸城の表鬼門を守る神社として将軍家に崇敬され、1616年に現在の外神田に移された。江戸の総鎮守として300万人以上の氏子を持つ。',
+    feature: '江戸総鎮守として親しまれ、IT・仕事・縁結びの神様として有名。境内のカフェも人気。',
+    recommend: '神田祭（5月）は江戸三大祭のひとつで盛大。',
+    wish: ['work', 'love'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 8,
+    name: '等々力不動尊',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.6044, lng: 139.6472,
+    address: '東京都世田谷区等々力1-22-47',
+    tags: ['quiet', 'nature'],
+    tagLabels: ['静かに過ごしたい', '自然・緑'],
+    denomination: '真言宗醍醐派',
+    origin: '平安時代末期の創建と伝わり、醍醐寺（京都）の末寺として不動明王を本尊とする。等々力渓谷という独特の地形を持つ霊地に鎮座し、古来より修験者の修行の場として利用されてきた。江戸五色不動のひとつ「目黒不動」の系譜に連なる。',
+    feature: '東京23区内唯一の渓谷「等々力渓谷」に佇む。清流のせせらぎとひんやりした空気が心地よい。',
+    recommend: '渓谷散歩とセットで。夏は涼しくとくにおすすめ。',
+    wish: ['health', 'love'],
+    mood: 'quiet',
+    atmosphere: 'nature',
+  },
+  {
+    id: 9,
+    name: '伊勢神宮（内宮）',
+    type: 'shrine',
+    region: 'tokai',
+    lat: 34.4547, lng: 136.7253,
+    address: '三重県伊勢市宇治館町1',
+    tags: ['quiet', 'nature', 'history'],
+    tagLabels: ['静かに過ごしたい', '自然・緑', '歴史'],
+    denomination: '神社神道（神宮）',
+    origin: '約2000年前、第11代垂仁天皇の御代に倭姫命が天照大御神の神託を受け、各地を転々とした末に五十鈴川のほとりに社殿を建てたのが始まりとされる。20年に一度の式年遷宮は持統天皇の時代（690年頃）に始まり、以来1300年以上にわたり続く。',
+    feature: '天照大御神を祀る日本最高位の神社。2000年以上の歴史を持ち、20年ごとの式年遷宮によって社殿を造り替え続ける。日本人の「心のふるさと」とも呼ばれる。',
+    recommend: '早朝の参拝が最も清々しい。五十鈴川で手を清めてから内宮へ。おはらい町・おかげ横丁もあわせてぜひ。',
+    wish: ['work', 'health'],
+    mood: 'quiet',
+    atmosphere: 'nature',
+  },
+  {
+    id: 10,
+    name: '出雲大社',
+    type: 'shrine',
+    region: 'chugoku',
+    lat: 35.4018, lng: 132.6851,
+    address: '島根県出雲市大社町杵築東195',
+    tags: ['quiet', 'history'],
+    tagLabels: ['静かに過ごしたい', '歴史'],
+    denomination: '出雲大社教（独立）',
+    origin: '神代の創建とされ、大国主大神が国譲りをした後に「天下に比類なき大きな社」を建てるよう天照大御神に求め、これに応じて造営されたと『古事記』『日本書紀』に記される。現在の本殿（1744年造営）は出雲大社造りの代表作。',
+    feature: '縁結びの神・大国主大神を祀る。創建は神代とされ、日本最古の神社のひとつ。日本最大級の大注連縄が圧巻。旧暦10月には全国の神々が集まるとされる。',
+    recommend: '二礼四拍手一礼の独自の参拝作法で。境内の歩き方にも昔ながらの流儀がある。',
+    wish: ['love', 'work'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 11,
+    name: '春日大社',
+    type: 'shrine',
+    region: 'kinki',
+    lat: 34.6813, lng: 135.8489,
+    address: '奈良県奈良市春日野町160',
+    tags: ['quiet', 'nature', 'history'],
+    tagLabels: ['静かに過ごしたい', '自然・緑', '歴史'],
+    denomination: '神社神道（二十二社・上七社）',
+    origin: '768年（神護景雲2年）、藤原氏が平城京に遷都した際、氏神である鹿島神宮・香取神宮・枚岡神社の神々を奈良の御蓋山に勧請して創建。藤原氏の繁栄とともに朝廷からの崇敬を受け、中世には春日権現として全国に広まった。',
+    feature: '奈良時代の創建。藤原氏の氏神として繁栄し、世界遺産「古都奈良の文化財」の一部。原始林に囲まれた境内に約3,000基の燈籠が並ぶ。',
+    recommend: '2月と8月の「万灯籠」は全燈籠に火が灯され幻想的。奈良公園の鹿と合わせて参拝を。',
+    wish: ['health', 'work'],
+    mood: 'quiet',
+    atmosphere: 'nature',
+  },
+  {
+    id: 12,
+    name: '東大寺',
+    type: 'temple',
+    region: 'kinki',
+    lat: 34.6888, lng: 135.8398,
+    address: '奈良県奈良市雑司町406-1',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '華厳宗（大本山）',
+    origin: '743年、聖武天皇が「国分寺建立の詔」に続き大仏造立の詔を発令。疫病・反乱が相次ぐ社会不安の中、仏の力で国を護ろうとした国家プロジェクトとして建立された。752年の大仏開眼供養には聖武上皇・光明皇太后・孝謙天皇が臨席した。',
+    feature: '奈良時代、聖武天皇の勅願により建立。世界最大級の木造建築・大仏殿と高さ約15mの盧舎那仏（奈良の大仏）は日本を代表する文化財。世界遺産。',
+    recommend: '大仏殿の柱に開けられた「鼻の穴」をくぐると願いが叶うとされる。',
+    wish: ['health', 'work'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 13,
+    name: '法隆寺',
+    type: 'temple',
+    region: 'kinki',
+    lat: 34.6140, lng: 135.7349,
+    address: '奈良県生駒郡斑鳩町法隆寺山内1-1',
+    tags: ['quiet', 'history'],
+    tagLabels: ['静かに過ごしたい', '歴史'],
+    denomination: '聖徳宗（独立）',
+    origin: '607年（推古15年）、推古天皇と聖徳太子が、父・用明天皇の遺願を受けて薬師如来像を祀るために創建。670年に落雷で全焼した後、7世紀末〜8世紀初頭に再建されたものが現存する建物で、世界最古の木造建築として1993年に日本初の世界遺産に登録された。',
+    feature: '607年、聖徳太子が建立。現存する世界最古の木造建築群として日本初の世界遺産に登録。五重塔や金堂は1400年以上前の姿をほぼそのまま伝える。',
+    recommend: '西院伽藍と東院伽藍を合わせてじっくり歩くと、飛鳥時代の息吹が感じられる。',
+    wish: ['work'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 14,
+    name: '鶴岡八幡宮',
+    type: 'shrine',
+    region: 'kanto',
+    lat: 35.3268, lng: 139.5567,
+    address: '神奈川県鎌倉市雪ノ下2-1-31',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '神社神道（国幣中社）',
+    origin: '1063年（康平6年）、源頼義が奥州遠征の帰途に京都の石清水八幡宮を由比ガ浜に勧請したのが始まり。1180年に源頼朝が鎌倉入りした際、現在の地に遷座して大規模に整備。鎌倉幕府の守護神として武家政権の精神的支柱となった。',
+    feature: '源頼朝が鎌倉幕府の守護神として整備した武家の聖地。段葛（参道）から本宮へと続く構成は鎌倉の象徴。相模湾まで一直線に伸びる参道が印象的。',
+    recommend: '初詣・流鏑馬（9月）・ぼんぼり祭りなど年中行事が多彩。小町通りとあわせて鎌倉散策を。',
+    wish: ['work', 'love'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 15,
+    name: '日光東照宮',
+    type: 'shrine',
+    region: 'kanto',
+    lat: 36.7583, lng: 139.5985,
+    address: '栃木県日光市山内2301',
+    tags: ['lively', 'history', 'nature'],
+    tagLabels: ['活気を感じたい', '歴史', '自然・緑'],
+    denomination: '神社神道（別格官幣社）',
+    origin: '1617年（元和3年）、前年に没した徳川家康の遺命に従い、2代将軍秀忠が創建。家康は「小さな社でよい」と遺言したが、3代将軍家光が1636年に現在の壮麗な社殿群に大改築。「東照大権現」として神格化した家康への崇敬を天下に示すための国家的事業だった。',
+    feature: '江戸幕府初代将軍・徳川家康を神として祀る。絢爛豪華な陽明門（日暮の門）は「見るほどに日が暮れる」と称された。世界遺産。',
+    recommend: '「見ざる・言わざる・聞かざる」の三猿や眠り猫など、各所に施された彫刻を探しながら巡るのが楽しい。',
+    wish: ['work'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 16,
+    name: '建長寺',
+    type: 'temple',
+    region: 'kanto',
+    lat: 35.3310, lng: 139.5474,
+    address: '神奈川県鎌倉市山ノ内8',
+    tags: ['quiet', 'history', 'nature'],
+    tagLabels: ['静かに過ごしたい', '歴史', '自然・緑'],
+    denomination: '臨済宗建長寺派（大本山）',
+    origin: '1253年（建長5年）、鎌倉幕府5代執権・北条時頼が、宋から来日した禅僧・蘭渓道隆（大覚禅師）を開山として招き創建。日本初の純粋な禅専門道場として、禅宗の普及に大きく貢献した。境内は古くは処刑場跡地であり、その霊を弔う意味も込められていた。',
+    feature: '1253年創建、日本最初の禅寺（禅専門道場）。鎌倉五山第一位。750年以上の歴史を持つビャクシンの老木が境内に立ち並び、深い禅の空気を漂わせる。',
+    recommend: '法堂の天井に描かれた雲龍図は迫力満点。背後の山を登ると相模湾まで見渡せる。',
+    wish: ['health', 'work'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 17,
+    name: '善光寺',
+    type: 'temple',
+    region: 'chubu',
+    lat: 36.6612, lng: 138.1876,
+    address: '長野県長野市元善町491',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '天台宗（大勧進）・浄土宗（大本願）が共同管理・無宗派',
+    origin: '642年（皇極天皇元年）、本田善光が難波の掘から救い上げた「一光三尊阿弥陀如来像」を故郷の信濃に持ち帰り安置したのが始まり。皇極天皇・孝徳天皇の勅願を受けて堂が整備され、宗派を超えた「民衆の寺」として古くから全国から参拝者が訪れた。',
+    feature: '約1400年の歴史を持ち、宗派を超えて誰でも参拝できる「無宗派」の霊場。「牛に引かれて善光寺参り」の言葉でも有名。7年に一度の御開帳は日本最大級の行事。',
+    recommend: '御戒壇巡り（真っ暗な回廊を歩き、秘仏と繋がる錠前に触れる）は特別な体験。',
+    wish: ['health', 'love'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 18,
+    name: '厳島神社',
+    type: 'shrine',
+    region: 'chugoku',
+    lat: 34.2956, lng: 132.3196,
+    address: '広島県廿日市市宮島町1-1',
+    tags: ['quiet', 'nature', 'history'],
+    tagLabels: ['静かに過ごしたい', '自然・緑', '歴史'],
+    denomination: '神社神道（官幣中社）',
+    origin: '593年（推古天皇元年）、佐伯鞍職が宮島に社を建てたのが起源とされる。1168年、平清盛が安芸守に任じられた際に現在の壮大な海上社殿に大改築。平家一門の守護神として庇護され、日宋貿易の拠点・厳島を象徴する建築として完成した。',
+    feature: '瀬戸内海の宮島に建ち、海上に浮かぶ大鳥居が世界的に有名。平安時代に平清盛が整備した寝殿造りの社殿は、潮の満ち引きで異なる表情を見せる。世界遺産。',
+    recommend: '満潮時は社殿が海に浮かぶように見え幻想的。干潮時は大鳥居まで歩いて近づける。',
+    wish: ['love', 'health'],
+    mood: 'quiet',
+    atmosphere: 'nature',
+  },
+  {
+    id: 19,
+    name: '湯島天満宮',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.7082, lng: 139.7685,
+    address: '東京都文京区湯島3-30-1',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '神社神道（府社）',
+    origin: '458年（雄略天皇2年）、天之手力雄命を祀ったのが始まりとされる。1355年（正平10年）に菅原道真を合祀し、湯島天神として広く知られるようになった。江戸時代には幕府の崇敬を受け、学問の神として江戸の知識人・学者が集まる文化の中心地となった。',
+    feature: '458年創建と伝わる。菅原道真を祀る学問の神様として知られ、受験シーズンには多くの学生が参拝に訪れる。梅の名所としても有名で、春には300本超の梅が咲き誇る。',
+    recommend: '合格祈願の絵馬が境内を埋め尽くす1〜2月は独特の熱気がある。梅まつり（2月）も見逃せない。',
+    wish: ['work'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 20,
+    name: '目黒不動尊（瀧泉寺）',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.6340, lng: 139.7074,
+    address: '東京都目黒区下目黒3-20-26',
+    tags: ['quiet', 'history'],
+    tagLabels: ['静かに過ごしたい', '歴史'],
+    denomination: '天台宗（別格本山）',
+    origin: '808年（大同3年）、比叡山を下った慈覚大師円仁が東国巡錫の際にこの地で不動明王の霊験を感じ、像を彫って安置したのが始まり。江戸時代には五色不動（青・黄・赤・白・黒）のひとつ「目黒不動」として、江戸庶民の厄除け信仰の中心となった。目黒という地名もこの寺に由来する。',
+    feature: '808年、慈覚大師円仁が開山した関東最古の不動霊場。江戸時代には「目黒の不動さん」として庶民に親しまれ、目黒という地名の由来にもなった。江戸五色不動のひとつ。',
+    recommend: '境内の独鈷の滝は湧き水が今も流れる霊地。急な石段を登りきると本堂が現れる。',
+    wish: ['health', 'work'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 21,
+    name: '深大寺',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.6660, lng: 139.5648,
+    address: '東京都調布市深大寺元町5-15-1',
+    tags: ['quiet', 'nature', 'history'],
+    tagLabels: ['静かに過ごしたい', '自然・緑', '歴史'],
+    denomination: '天台宗（別格本山）',
+    origin: '733年（天平5年）、満功上人が法相宗の寺として創建。その後、比叡山延暦寺の天台宗に改宗した。深大神社の神との関係が深く、湖沼地帯に囲まれた地形が古来より霊地として崇められてきた。白鳳時代（7世紀後半）作の釈迦如来倚像は関東最古の金銅仏として知られる。',
+    feature: '733年創建、都内最古の寺のひとつ。白鳳時代の釈迦如来倚像（重要文化財）を祀る。神代植物公園に隣接し、豊かな自然に囲まれた境内は都心の喧騒を忘れさせる。',
+    recommend: '門前には深大寺そば街道が広がり、参拝後のそばが格別。鬼太郎茶屋も近くにある。',
+    wish: ['health'],
+    mood: 'quiet',
+    atmosphere: 'nature',
+  },
+  {
+    id: 22,
+    name: '大國魂神社',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.6737, lng: 139.4778,
+    address: '東京都府中市宮町3-1',
+    tags: ['lively', 'history', 'nature'],
+    tagLabels: ['活気を感じたい', '歴史', '自然・緑'],
+    denomination: '神社神道（武蔵国総社・府中六所宮）',
+    origin: '111年（景行天皇41年）、武蔵国造が国の守護神として創建したと伝わる。奈良時代に武蔵国の総社（六所宮）に定められ、武蔵国内の主要神社の神を一括して祀るようになった。中世には源頼朝・足利尊氏・徳川家康らが崇敬し、各時代の権力者が庇護した。',
+    feature: '111年創建と伝わる武蔵国の総社。境内を貫くケヤキ並木（馬場大門のケヤキ並木）は国の天然記念物。府中の地の守護神として1900年以上にわたり信仰を集めてきた。',
+    recommend: 'くらやみ祭（5月）は武蔵国最大の祭典で、1000年以上続く伝統行事。ケヤキ並木の散歩も清々しい。',
+    wish: ['work', 'health'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 23,
+    name: '池上本門寺',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.5755, lng: 139.7068,
+    address: '東京都大田区池上1-1-1',
+    tags: ['quiet', 'history', 'nature'],
+    tagLabels: ['静かに過ごしたい', '歴史', '自然・緑'],
+    denomination: '日蓮宗（大本山）',
+    origin: '1282年（弘安5年）、日蓮聖人が身延山から常陸へ向かう途中に病が重くなり、信徒の池上宗仲の館に滞在して同年10月13日に入滅。その地に弟子たちが堂宇を建てたのが始まり。豊臣秀吉・徳川家康など時の権力者も帰依し、加藤清正が築いた石段や五重塔が今に残る。',
+    feature: '日蓮宗の大本山。1282年に日蓮聖人が入滅した地に建ち、高さ29mの五重塔（東京最古、国の重要文化財）が境内に聳える。加藤清正が奉納した石灯籠も残る。',
+    recommend: 'お会式（10月12〜13日）は日蓮聖人の命日を偲ぶ行事で、万灯練供養の行列が池上の夜を照らす。',
+    wish: ['health'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 24,
+    name: '西新井大師（總持寺）',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.7752, lng: 139.7798,
+    address: '東京都足立区西新井1-15-1',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '真言宗豊山派（別格本山）',
+    origin: '826年（天長3年）、東国巡錫中の弘法大師空海が、井戸の周囲に病人が集まっているのを見て十一面観音と不動明王を刻み、護摩を焚いて祈願したところ霊泉が湧き多くの病人が回復。これが「西の井」（西新井）という地名の由来となり、寺が建立されたと伝わる。',
+    feature: '826年、弘法大師空海が開いたと伝わる真言宗の名刹。関東三大師のひとつで約1200年の歴史を持つ。厄除けのご利益で知られ、初詣には多くの参拝者が訪れる。',
+    recommend: '牡丹まつり（4〜5月）の頃は境内が色とりどりの花で埋まる。門前の参道グルメも楽しみのひとつ。',
+    wish: ['health', 'work'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+  {
+    id: 25,
+    name: '亀戸天神社',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.6988, lng: 139.8252,
+    address: '東京都江東区亀戸3-6-1',
+    tags: ['lively', 'history', 'nature'],
+    tagLabels: ['活気を感じたい', '歴史', '自然・緑'],
+    denomination: '神社神道（府社）',
+    origin: '1662年（寛文2年）、太宰府天満宮の神官・菅原信祐が、境内の飛梅の木で神像を刻んで東の天神として祀ったのが始まり。九州・太宰府の天神信仰を江戸に根付かせた神社で、以来「東の太宰府」として関東の学問の神様として広く知られるようになった。',
+    feature: '1662年創建、菅原道真を祀る学問の神様。東京随一の藤の名所として名高く、約100株の藤棚が境内を覆う。太鼓橋と藤の織りなす風景は江戸時代から浮世絵にも描かれた。',
+    recommend: '藤まつり（4月下旬〜5月上旬）は夜間ライトアップもあり幻想的。スカイツリーとの共演も絵になる。',
+    wish: ['work', 'love'],
+    mood: 'lively',
+    atmosphere: 'nature',
+  },
+  {
+    id: 26,
+    name: '寛永寺',
+    type: 'temple',
+    region: 'tokyo',
+    lat: 35.7161, lng: 139.7721,
+    address: '東京都台東区上野桜木1-14-11',
+    tags: ['quiet', 'history'],
+    tagLabels: ['静かに過ごしたい', '歴史'],
+    denomination: '天台宗（別格大本山）',
+    origin: '1625年（寛永2年）、2代将軍秀忠の命を受けた天台宗の僧・天海が、江戸城の鬼門（東北方向）を守護するために上野台地に創建。比叡山延暦寺を模した「東の比叡山」として構想され、徳川幕府の精神的支柱となった。戊辰戦争（1868年）では彰義隊の本陣となり激戦が行われた。',
+    feature: '1625年、徳川幕府の鬼門封じとして天台宗の高僧・天海が開山。徳川将軍家の菩提寺として6人の将軍を弔う。上野戦争（1868年）の激戦地でもあり、江戸から近代への転換点を刻む。',
+    recommend: '徳川将軍の墓所は荘厳な雰囲気。上野恩賜公園の桜と合わせて訪れると歴史の層を感じられる。',
+    wish: ['health'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 27,
+    name: '靖国神社',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.6938, lng: 139.7436,
+    address: '東京都千代田区九段北3-1-1',
+    tags: ['quiet', 'history', 'nature'],
+    tagLabels: ['静かに過ごしたい', '歴史', '自然・緑'],
+    denomination: '神社神道（内務省直轄・別格官幣社）',
+    origin: '1869年（明治2年）、戊辰戦争で命を落とした官軍の戦死者を祀るため、明治天皇の勅命により「東京招魂社」として創建。1879年（明治12年）に「靖国神社」と改称。その後、西南戦争・日清・日露・太平洋戦争など明治以降の戦没者約246万余柱を祀る国家の社となった。',
+    feature: '1869年、明治天皇の勅命により創建。日本の近現代史と深く関わり、国を守るために命を捧げた人々を祀る。標本木として有名な桜は気象庁の開花宣言の基準木として知られる。',
+    recommend: '境内の遊就館では近代日本の歴史資料を展覧。広大な境内の桜（3〜4月）は東京屈指の名所。',
+    wish: ['health'],
+    mood: 'quiet',
+    atmosphere: 'history',
+  },
+  {
+    id: 28,
+    name: '浅草神社（三社様）',
+    type: 'shrine',
+    region: 'tokyo',
+    lat: 35.7150, lng: 139.7975,
+    address: '東京都台東区浅草2-3-1',
+    tags: ['lively', 'history'],
+    tagLabels: ['活気を感じたい', '歴史'],
+    denomination: '神社神道（府社）',
+    origin: '1649年（慶安2年）、江戸幕府3代将軍・徳川家光の命により建立。浅草寺の本尊を隅田川から引き上げた土師真中知・ひのくまのはまなり・ひのくまのたけなりの3人を祭神として祀る。地元の人々に「三社さま」と呼ばれ親しまれ、江戸三大祭のひとつ「三社祭」は約400年の歴史を持つ。',
+    feature: '浅草寺の隣に鎮座し、浅草寺創建に関わった3人の人物を祀る。江戸三大祭のひとつ「三社祭」（5月）の舞台として有名で、神輿の担ぎ手たちが町を練り歩く熱気は圧巻。',
+    recommend: '三社祭（5月第3金〜日曜）は江戸の粋を今に伝える祭典。浅草寺と合わせて参拝するのが定番。',
+    wish: ['love', 'work'],
+    mood: 'lively',
+    atmosphere: 'history',
+  },
+];
+
+/* ===== 診断 ===== */
+const questions = [
+  {
+    step: '質問 1 / 4',
+    question: '今、どんな場所にいたい気分ですか？',
+    sub: '今の心の声に従って選んでみてください',
+    choices: [
+      { key: 'quiet', icon: '🌿', main: '静かに過ごしたい', sub: '雑念を手放し、ゆっくりと過ごす' },
+      { key: 'lively', icon: '🏮', main: '活気のある場所がいい', sub: 'にぎわいの中でエネルギーをもらう' },
+    ],
+  },
+  {
+    step: '質問 2 / 4',
+    question: '今、何を願いたいですか？',
+    sub: '心の奥にある願いをひとつ選んでみて',
+    choices: [
+      { key: 'love', icon: '🌸', main: '縁結び・恋愛運', sub: '人との縁を育みたい' },
+      { key: 'work', icon: '⚡', main: '仕事運・開運', sub: '力をもらって前進したい' },
+      { key: 'health', icon: '🍃', main: '健康・心身の平和', sub: '無病息災を願いたい' },
+    ],
+  },
+  {
+    step: '質問 3 / 4',
+    question: 'どんな雰囲気が好きですか？',
+    sub: 'ひかれる情景を選んでください',
+    choices: [
+      { key: 'history', icon: '🏯', main: '歴史・古い建物の中にいたい', sub: '時間の積み重なりを感じる場所' },
+      { key: 'nature', icon: '🌲', main: '自然・緑の中にいたい', sub: '木々や水音に囲まれた場所' },
+    ],
+  },
+  {
+    step: '質問 4 / 4',
+    question: 'どのエリアに行きたいですか？',
+    sub: '行きやすい地域を選んでください',
+    choices: [
+      { key: 'tokyo', icon: '🏙️', main: '東京都内', sub: 'アクセス便利な都内の寺社' },
+      { key: 'kanto', icon: '🌾', main: '関東（東京以外）', sub: '鎌倉・日光など近郊エリア' },
+      { key: 'kinki', icon: '⛩️', main: '関西', sub: '京都・奈良・大阪周辺' },
+      { key: 'any', icon: '🗾', main: 'どこでも', sub: '全国から探す' },
+    ],
+  },
+];
+
+let currentQ = 0;
+let answers = {};
+
+function startQuiz() {
+  currentQ = 0;
+  answers = {};
+  showQuestion();
+}
+
+function showQuestion() {
+  const q = questions[currentQ];
+  const area = document.getElementById('quiz-question-area');
+  area.style.display = 'flex';
+  area.style.flexDirection = 'column';
+  area.style.alignItems = 'center';
+  area.style.width = '100%';
+  area.innerHTML = `
+    <div class="quiz-animate" style="width:100%;max-width:480px;">
+      <span class="quiz-step-label">${q.step}</span>
+      <p class="quiz-question">${q.question}</p>
+      <span class="quiz-question-sub">${q.sub}</span>
+      <div class="quiz-choices">
+        ${q.choices.map(c => `
+          <button class="quiz-choice" onclick="selectAnswer('${c.key}')">
+            <span class="quiz-choice-icon">${c.icon}</span>
+            <span class="quiz-choice-text">
+              <span class="quiz-choice-main">${c.main}</span>
+              <span class="quiz-choice-sub">${c.sub}</span>
+            </span>
+          </button>
+        `).join('')}
+      </div>
+    </div>`;
+}
+
+function selectAnswer(key) {
+  const keys = ['mood', 'wish', 'atmosphere', 'region'];
+  answers[keys[currentQ]] = key;
+  currentQ++;
+  if (currentQ < questions.length) {
+    showQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function showResult() {
+  const { mood, wish, atmosphere, region } = answers;
+  let pool = places;
+  if (region && region !== 'any') {
+    const filtered = places.filter(p => p.region === region);
+    if (filtered.length > 0) pool = filtered;
+  }
+  const scored = pool.map(p => {
+    let score = 0;
+    if (p.mood === mood) score += 3;
+    if (p.wish.includes(wish)) score += 3;
+    if (p.atmosphere === atmosphere) score += 2;
+    if (p.tags.includes(mood)) score += 1;
+    return { ...p, score };
+  }).sort((a, b) => b.score - a.score);
+
+  const top3 = scored.slice(0, 3);
+  const best = top3[0];
+  const runners = top3.slice(1);
+  const area = document.getElementById('quiz-question-area');
+  area.style.display = 'flex';
+  area.style.flexDirection = 'column';
+  area.style.alignItems = 'center';
+  area.style.width = '100%';
+  area.innerHTML = `
+    <div class="quiz-animate" style="width:100%;max-width:480px;">
+      <p class="quiz-result-title">— あなたへのおすすめ —</p>
+      <div class="quiz-result-card" onclick="openModal(${best.id})" style="cursor:pointer;">
+        <div class="quiz-result-name">${best.name}</div>
+        <div>
+          ${best.tagLabels.map(t => `<span class="quiz-result-tag">${t}</span>`).join('')}
+        </div>
+        <p class="quiz-result-reason">${best.recommend}</p>
+        <p class="quiz-result-address">📍 ${best.address}</p>
+      </div>
+      ${runners.length > 0 ? `
+        <p class="quiz-result-sub-title">— こちらもおすすめ —</p>
+        <div class="quiz-result-sub-cards">
+          ${runners.map((p, i) => `
+            <div class="quiz-result-sub-card" onclick="openModal(${p.id})">
+              <div class="quiz-result-sub-rank">${i + 2}</div>
+              <div>
+                <div class="quiz-result-sub-name">${p.name}</div>
+                <div class="quiz-result-sub-region">📍 ${p.address}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      <button class="quiz-retry-btn" onclick="startQuiz()">もう一度診断する</button>
+    </div>`;
+}
+
+/* ===== 地域ラベル ===== */
+const regionLabels = {
+  tokyo:   '東京都内',
+  kanto:   '関東',
+  chubu:   '中部',
+  tokai:   '東海',
+  kinki:   '関西',
+  chugoku: '中国',
+};
+
+/* ===== 一覧 ===== */
+let currentRegionFilter = 'all';
+
+function renderPlaces(list) {
+  const grid = document.getElementById('place-grid');
+  const records = getRecords();
+  const visitedIds = records.map(r => r.placeId);
+  grid.innerHTML = list.map(p => {
+    const visited = visitedIds.includes(p.id);
+    const regionLabel = regionLabels[p.region] || '';
+    return `
+    <div class="place-card" onclick="openModal(${p.id})">
+      <div class="place-card-header">
+        <div class="place-type-badge ${p.type === 'shrine' ? 'badge-shrine' : 'badge-temple'}">${p.type === 'shrine' ? '神社' : 'お寺'}</div>
+        <div class="place-name">${p.name}</div>
+      </div>
+      <div class="place-card-body">
+        <div class="place-region-badge">📍 ${regionLabel}</div>
+        <div class="place-tags">${p.tagLabels.map(t => `<span class="place-tag">${t}</span>`).join('')}</div>
+        <p class="place-feature">${p.feature}</p>
+        <p class="place-address">${p.address}</p>
+        ${visited ? '<div class="place-visited-mark">✅ 訪問済み</div>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+let currentTagFilter = 'all';
+let currentSearchQuery = '';
+
+function searchPlaces(query) {
+  currentSearchQuery = query.trim();
+  applyFilters();
+}
+
+function filterByRegion(region, btn) {
+  document.querySelectorAll('#list-section .region-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentRegionFilter = region;
+  applyFilters();
+}
+
+function filterPlaces(tag, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentTagFilter = tag;
+  applyFilters();
+}
+
+function applyFilters() {
+  let list = places;
+  if (currentRegionFilter !== 'all') {
+    list = list.filter(p => p.region === currentRegionFilter);
+  }
+  if (currentTagFilter !== 'all') {
+    if (currentTagFilter === 'shrine' || currentTagFilter === 'temple') {
+      list = list.filter(p => p.type === currentTagFilter);
+    } else {
+      list = list.filter(p => p.tags.includes(currentTagFilter));
+    }
+  }
+  if (currentSearchQuery) {
+    const q = currentSearchQuery;
+    list = list.filter(p =>
+      p.name.includes(q) ||
+      p.address.includes(q) ||
+      (p.feature && p.feature.includes(q)) ||
+      (p.denomination && p.denomination.includes(q))
+    );
+  }
+  const countEl = document.getElementById('search-count');
+  if (countEl) {
+    countEl.textContent = currentSearchQuery ? `${list.length} 件が見つかりました` : '';
+  }
+  renderPlaces(list);
+}
+
+/* ===== モーダル ===== */
+function openModal(id) {
+  const p = places.find(x => x.id === id);
+  if (!p) return;
+  const modal = document.getElementById('modal-content');
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div class="place-type-badge ${p.type === 'shrine' ? 'badge-shrine' : 'badge-temple'}" style="margin-bottom:8px">${p.type === 'shrine' ? '神社' : 'お寺'}</div>
+      <div class="modal-name">${p.name}</div>
+      <div class="modal-address">📍 ${p.address}</div>
+    </div>
+    <div class="modal-body">
+      ${p.denomination ? `<div class="modal-section">
+        <p class="modal-section-title">宗派・社格</p>
+        <p>${p.denomination}</p>
+      </div>` : ''}
+      ${p.origin ? `<div class="modal-section">
+        <p class="modal-section-title">創建の経緯</p>
+        <p>${p.origin}</p>
+      </div>` : ''}
+      <div class="modal-section">
+        <p class="modal-section-title">特徴</p>
+        <p>${p.feature}</p>
+      </div>
+      <div class="modal-section">
+        <p class="modal-section-title">おすすめポイント</p>
+        <p>${p.recommend}</p>
+      </div>
+      <div class="modal-section">
+        <p class="modal-section-title">タグ</p>
+        <div class="modal-tags">${p.tagLabels.map(t => `<span class="place-tag">${t}</span>`).join('')}</div>
+      </div>
+      <button class="modal-close-btn" onclick="closeModal()">閉じる</button>
+    </div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+}
+
+/* ===== 参拝作法タブ ===== */
+function switchManner(type, btn) {
+  document.querySelectorAll('.manner-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.manner-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('manner-' + type).classList.add('active');
+}
+
+/* ===== 訪問記録 ===== */
+function getRecords() {
+  return JSON.parse(localStorage.getItem('jinja-records') || '[]');
+}
+function saveRecords(recs) {
+  localStorage.setItem('jinja-records', JSON.stringify(recs));
+}
+
+let currentRating = 0;
+function setRating(val) {
+  currentRating = val;
+  document.querySelectorAll('.star-btn').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.val) <= val);
+  });
+}
+
+function addRecord() {
+  const placeId = parseInt(document.getElementById('record-place').value);
+  const placeName = document.getElementById('record-place').selectedOptions[0]?.text;
+  const date = document.getElementById('record-date').value;
+  const comment = document.getElementById('record-comment').value.trim();
+
+  if (!placeId) { alert('神社・寺を選んでください'); return; }
+  if (!date) { alert('訪問日を入力してください'); return; }
+
+  const rec = {
+    id: Date.now(),
+    placeId,
+    placeName,
+    date,
+    comment,
+    rating: currentRating,
+  };
+  const recs = [rec, ...getRecords()];
+  saveRecords(recs);
+  renderRecords();
+  renderPlaces(places); // 訪問済みバッジ更新
+
+  document.getElementById('record-place').value = '';
+  document.getElementById('record-date').value = '';
+  document.getElementById('record-comment').value = '';
+  currentRating = 0;
+  document.querySelectorAll('.star-btn').forEach(b => b.classList.remove('active'));
+}
+
+function deleteRecord(id) {
+  const recs = getRecords().filter(r => r.id !== id);
+  saveRecords(recs);
+  renderRecords();
+  renderPlaces(places);
+}
+
+function renderRecords() {
+  const list = document.getElementById('records-list');
+  const recs = getRecords();
+  if (recs.length === 0) {
+    list.innerHTML = '<p class="no-records">まだ記録がありません。<br>参拝したら感想を残してみましょう。</p>';
+    return;
+  }
+  list.innerHTML = recs.map(r => `
+    <div class="record-card">
+      <div class="record-card-top">
+        <div>
+          <div class="record-place-name">${r.placeName}</div>
+          <div class="record-date">${r.date}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="record-stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+          <button class="record-delete-btn" onclick="deleteRecord(${r.id})">削除</button>
+        </div>
+      </div>
+      ${r.comment ? `<p class="record-comment">${r.comment}</p>` : ''}
+    </div>`).join('');
+}
+
+/* ===== 地図 ===== */
+let map, markersLayer;
+
+const regionColors = {
+  tokyo:   '#c9a84c',
+  kanto:   '#6b9e6b',
+  chubu:   '#7a9bb5',
+  tokai:   '#b58a3a',
+  kinki:   '#9b6b9b',
+  chugoku: '#b56b6b',
+};
+
+function initMap() {
+  map = L.map('map', { zoomControl: true }).setView([36.5, 137.5], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 18,
+  }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+  renderMapMarkers(places);
+}
+
+function renderMapMarkers(list) {
+  markersLayer.clearLayers();
+  list.forEach(p => {
+    const color = regionColors[p.region] || '#c9a84c';
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        width:28px;height:28px;
+        background:${color};
+        border:2px solid #1e1a14;
+        border-radius:50% 50% 50% 0;
+        transform:rotate(-45deg);
+        box-shadow:0 2px 6px rgba(0,0,0,0.4);
+      "></div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 28],
+      popupAnchor: [0, -30],
+    });
+    const marker = L.marker([p.lat, p.lng], { icon })
+      .bindPopup(`
+        <div class="map-popup-name">${p.name}</div>
+        <div class="map-popup-region">${regionLabels[p.region] || ''} ／ ${p.type === 'shrine' ? '神社' : 'お寺'}</div>
+        <div style="font-size:0.75rem;color:rgba(245,240,232,0.7);margin-bottom:6px">${p.address}</div>
+        <button class="map-popup-btn" onclick="openModal(${p.id})">詳細を見る</button>
+      `);
+    markersLayer.addLayer(marker);
+  });
+  if (list.length > 0) {
+    const group = L.featureGroup(markersLayer.getLayers());
+    map.fitBounds(group.getBounds().pad(0.2));
+  }
+}
+
+function filterMap(region, btn) {
+  document.querySelectorAll('#map-section .region-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const list = region === 'all' ? places : places.filter(p => p.region === region);
+  renderMapMarkers(list);
+}
+
+/* ===== 初期化 ===== */
+function init() {
+  // 一覧描画
+  renderPlaces(places);
+
+  // 地図初期化
+  initMap();
+
+  // 訪問記録フォームのプルダウン
+  const sel = document.getElementById('record-place');
+  places.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.name;
+    sel.appendChild(opt);
+  });
+
+  // 今日の日付をデフォルト
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('record-date').value = today;
+
+  // 記録描画
+  renderRecords();
+}
+
+init();
+</script>
+</body>
+</html>
